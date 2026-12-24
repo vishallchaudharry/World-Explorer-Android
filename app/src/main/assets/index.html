@@ -48,9 +48,11 @@ async function loadCountry(name){
   if(cached){current=cached;renderCountry(cached);return}
   say('Loading country information…');
   try{
-    const gql=async(filter)=>{const query='{ countries(filter: { name: { '+filter+' } }) { code name native phone capital currency emoji continent { code name } languages { code name native } states { name } } }';const r=await fetch('https://countries.trevorblades.com/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query})});if(!r.ok)throw new Error('Country service HTTP '+r.status);const j=await r.json();if(j.errors?.length)throw new Error(j.errors[0].message);return j.data?.countries||[]};
-    let found=await gql('eq: '+JSON.stringify(wanted));
-    if(!found.length){const safe=wanted.replace(/[.*+?^${}()|[\]\\]/g,'\\async function loadCountry(name){let data=null;try{let res=await fetch('https://restcountries.com/v3.1/name/'+encodeURIComponent(name)+'?fullText=true');if(!res.ok)res=await fetch('https://restcountries.com/v3.1/name/'+encodeURIComponent(name));if(res.ok)data=(await res.json())[0]}catch(e){}if(!data)data=Object.values(cache).find(x=>x.name.common.toLowerCase()===name.toLowerCase());if(!data){say('Could not load country details. Try another spelling.');return}current=data;cache[data.cca3]=data;localStorage.setItem('we_cache',JSON.stringify(cache));renderCountry(data)}');found=await gql('regex: '+JSON.stringify(safe));}
+    const safe=wanted.replace(/[^a-zA-Z\\s'-]/g,'').trim();
+    const query='{ countries(filter: { name: { eq: '+JSON.stringify(wanted)+' } }) { code name native phone capital currency emoji continent { code name } languages { code name native } states { name } } }';
+    const request=async(q)=>{const r=await fetch('https://countries.trevorblades.com/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:q})});if(!r.ok)throw new Error('Country service HTTP '+r.status);const j=await r.json();if(j.errors?.length)throw new Error(j.errors[0].message);return j.data?.countries||[]};
+    let found=await request(query);
+    if(!found.length&&safe){const q='{ countries(filter: { name: { regex: '+JSON.stringify('^'+safe+'$')+' } }) { code name native phone capital currency emoji continent { code name } languages { code name native } states { name } } }';found=await request(q)}
     if(!found.length)throw new Error('No matching country');
     const d=found.find(x=>x.name.toLowerCase()===wanted.toLowerCase())||found[0];
     let population=null,area=null;
@@ -58,7 +60,7 @@ async function loadCountry(name){
     [population,area]=await Promise.all([wb('SP.POP.TOTL'),wb('AG.SRF.TOTL.K2')]);
     const currencies={};(d.currency||'').split(',').map(x=>x.trim()).filter(Boolean).forEach(code=>currencies[code]={name:code,symbol:''});
     const languages={};(d.languages||[]).forEach(x=>languages[x.code]=x.name);
-    const data={cca2:d.code,cca3:d.code,name:{common:d.name,official:d.native||d.name,nativeName:{native:{common:d.native||d.name}}},capital:d.capital?[d.capital]:[],continents:[d.continent?.name||''],region:d.continent?.name||'Not available',population,area,currencies,languages,idd:{root:d.phone?'+'+d.phone:''},timezones:[],borders:[],car:{side:'Not available'},startOfWeek:'Not available',tld:[],independent:null,un:null,capitalInfo:{latlng:[]},latlng:[],flag:d.emoji||'🌍',states:d.states||[],source:'Countries GraphQL API and World Bank'};
+    const data={cca2:d.code,cca3:d.code,name:{common:d.name,official:d.native||d.name,nativeName:{native:{common:d.native||d.name}}},capital:d.capital?[d.capital]:[],continents:[d.continent?.name||''],region:d.continent?.name||'Not available',population,area,currencies,languages,idd:{root:d.phone?'+'+d.phone:''},timezones:[],borders:[],car:{side:'Not available'},startOfWeek:'Not available',tld:[],independent:null,un:null,capitalInfo:{latlng:[]},latlng:[],flag:d.emoji||'🌍',states:d.states||[]};
     current=data;cache[data.cca3]=data;localStorage.setItem('we_cache',JSON.stringify(cache));renderCountry(data);
   }catch(e){console.error('Country lookup failed:',e);say('Could not load country details. Check internet and try again.');}
 }
